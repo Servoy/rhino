@@ -2,11 +2,11 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-package org.mozilla.javascript.tests.servoy;
+package org.mozilla.javascript;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -16,7 +16,8 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
-import org.junit.Test;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
 
 /**
  * SVY-21337 regression test for {@code MemberBox.searchAccessibleMethod}.
@@ -31,12 +32,13 @@ import org.junit.Test;
  * leaving the invoke to fail and breaking svyIO.zip()/channelCopy (0-byte files). Removing the
  * guard restored the 2026.3 behavior.
  *
- * <p>This test drives the (private static) {@code searchAccessibleMethod} directly via reflection
- * so it genuinely fails if the guard is ever re-introduced. A plain end-to-end script cannot catch
- * the regression because {@code JavaMembers} member discovery often resolves to an accessible
- * overload before {@code searchAccessibleMethod} is reached.
+ * <p>This test calls the package-private {@code searchAccessibleMethod} directly (it is in the
+ * package of {@link MemberBox}), so it genuinely fails if the guard is ever re-introduced. A plain
+ * end-to-end script cannot catch the regression because {@code JavaMembers} member discovery often
+ * resolves to an accessible overload before {@code searchAccessibleMethod} is reached.
  */
-public class NonExportedModuleMethodTest {
+@Tag("servoy")
+class NonExportedModuleMethodTest {
 
     /**
      * Sanity precondition: the runtime channel is the public-but-non-exported {@code
@@ -44,18 +46,18 @@ public class NonExportedModuleMethodTest {
      * with an access error. If this ever stops holding, the regression scenario no longer applies.
      */
     @Test
-    public void preconditionDirectInvokeIsInaccessible() throws Exception {
+    void preconditionDirectInvokeIsInaccessible() throws Exception {
         File f = createTempFileWithContent();
         try (FileInputStream fis = new FileInputStream(f)) {
             FileChannel ch = fis.getChannel();
             Class<?> runtimeClass = ch.getClass();
             assertEquals(
-                    "runtime channel must be the non-exported impl class",
                     "sun.nio.ch.FileChannelImpl",
-                    runtimeClass.getName());
+                    runtimeClass.getName(),
+                    "runtime channel must be the non-exported impl class");
             assertTrue(
-                    "impl class is public (that is precisely why the old guard skipped the reroute)",
-                    Modifier.isPublic(runtimeClass.getModifiers()));
+                    Modifier.isPublic(runtimeClass.getModifiers()),
+                    "impl class is public (that is precisely why the old guard skipped the reroute)");
 
             Method implRead = runtimeClass.getMethod("read", ByteBuffer.class);
             boolean threw = false;
@@ -64,7 +66,7 @@ public class NonExportedModuleMethodTest {
             } catch (ReflectiveOperationException | InaccessibleObjectException ex) {
                 threw = true;
             }
-            assertTrue("direct invoke of FileChannelImpl.read must fail with an access error", threw);
+            assertTrue(threw, "direct invoke of FileChannelImpl.read must fail with an access error");
             ch.close();
         } finally {
             f.delete();
@@ -78,33 +80,25 @@ public class NonExportedModuleMethodTest {
      * if the public-declaring-class guard is re-introduced.
      */
     @Test
-    public void searchAccessibleMethodReroutesNonExportedPublicClass() throws Exception {
+    void searchAccessibleMethodReroutesNonExportedPublicClass() throws Exception {
         File f = createTempFileWithContent();
         try (FileInputStream fis = new FileInputStream(f)) {
             FileChannel ch = fis.getChannel();
             Method implRead = ch.getClass().getMethod("read", ByteBuffer.class);
 
-            Class<?> memberBox = Class.forName("org.mozilla.javascript.MemberBox");
-            Method search =
-                    memberBox.getDeclaredMethod(
-                            "searchAccessibleMethod", Method.class, Class[].class);
-            search.setAccessible(true);
-
             Method rerouted =
-                    (Method)
-                            search.invoke(
-                                    null, implRead, new Class<?>[] {ByteBuffer.class});
+                    MemberBox.searchAccessibleMethod(implRead, new Class<?>[] {ByteBuffer.class});
 
             assertNotNull(
+                    rerouted,
                     "searchAccessibleMethod must reroute to a public supertype/interface method"
-                            + " for a public-but-non-exported declaring class (SVY-21337)",
-                    rerouted);
+                            + " for a public-but-non-exported declaring class (SVY-21337)");
             assertTrue(
-                    "rerouted method must be declared on a public class",
-                    Modifier.isPublic(rerouted.getDeclaringClass().getModifiers()));
+                    Modifier.isPublic(rerouted.getDeclaringClass().getModifiers()),
+                    "rerouted method must be declared on a public class");
             assertTrue(
-                    "rerouted declaring class must be a public supertype/interface of the channel",
-                    rerouted.getDeclaringClass().isInstance(ch));
+                    rerouted.getDeclaringClass().isInstance(ch),
+                    "rerouted declaring class must be a public supertype/interface of the channel");
 
             // The rerouted method must actually be invocable (no access error).
             Object bytesRead = rerouted.invoke(ch, ByteBuffer.allocate(1024));

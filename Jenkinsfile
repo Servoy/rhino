@@ -44,10 +44,12 @@ pipeline {
         }
         stage('Test Rhino') {
             steps {
-                // Only run the Servoy-added tests. The full upstream suite has many
-                // pre-existing behavioral divergences against this fork and is not yet triaged;
-                // run it manually with: ./gradlew :tests:test
-                sh './gradlew :tests:test --tests "org.mozilla.javascript.tests.servoy.*"'
+                // Only run the Servoy-added tests: -PservoyTests selects the tests tagged
+                // @Tag("servoy") (see rhino.java-conventions.gradle), by their tag and not by their
+                // package or name, in the two modules with Java tests (rhino, tests). The full
+                // upstream suite has many pre-existing behavioral divergences against this fork and
+                // is not yet triaged; run it manually with: ./gradlew :tests:test
+                sh './gradlew :rhino:test :tests:test -PservoyTests'
             }
         }
     }

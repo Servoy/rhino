@@ -7,11 +7,13 @@ package org.mozilla.javascript.tests;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.Scriptable;
 import org.mozilla.javascript.testutils.Utils;
 
+@Tag("servoy")
 class DestructuringCompileTest {
 
 	@Test

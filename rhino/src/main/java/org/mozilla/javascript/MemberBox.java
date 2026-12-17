@@ -475,7 +475,9 @@ public final class MemberBox implements Serializable {
         return true;
     }
 
-    private static Method searchAccessibleMethod(Method method, Class<?>[] params) {
+    // Servoy: package-private (not private) so that NonExportedModuleMethodTest, in this
+    // package, can call it directly
+    static Method searchAccessibleMethod(Method method, Class<?>[] params) {
         int modifiers = method.getModifiers();
         if (Modifier.isPublic(modifiers) && !Modifier.isStatic(modifiers)) {
             Class<?> c = method.getDeclaringClass();

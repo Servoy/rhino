@@ -3,11 +3,10 @@
 Rhino is an open source (MPL 2.0) JavaScript engine, implemented in Java 11. Upstream, the build system used is gradle,
 via the gradle wrapper (`./gradlew`). There are no external dependencies, except for JUnit for unit tests.
 
-**Servoy fork note:** In this Servoy fork the project is built with **Maven (`mvn`)**, not gradle, and it is packaged as
-an Eclipse/OSGi bundle (see `META-INF/MANIFEST.MF`). The gradle build may fail here because Servoy code uses Java 16+
-features (records, pattern-matching `instanceof`) while the upstream gradle build enforces `options.release = 11`.
-Prefer Maven for building, and run/verify tests through the **Eclipse JUnit test runner** (Run As > JUnit Test, or the
-`eclipse-ide` / `eclipse-pde` JUnit tools) rather than `./gradlew test`.
+**Servoy fork note:** In this Servoy fork the bundle Servoy ships is built with **Maven (`mvn`, Tycho)** and packaged
+as an Eclipse/OSGi bundle (see `META-INF/MANIFEST.MF`); that build runs no tests. The tests run with the upstream
+**gradle** build (Java 21, `options.release = 21`): Jenkins runs the Servoy tests with
+`./gradlew :rhino:test :tests:test -PservoyTests` (see "Tests" below).
 
 > **Eclipse MCP tools run only through Code Mode.** Call them from inside the `execute` tool using
 > bracket notation (e.g. `await tools["eclipse-ide"].runJUnitTests({ ... })`), never as a plain
@@ -17,24 +16,37 @@ Prefer Maven for building, and run/verify tests through the **Eclipse JUnit test
 ## Useful commands
 
 1. Build (Servoy): `mvn` (Maven) — this is how Servoy builds the project.
-2. Run tests (Servoy): use the **Eclipse JUnit test runner** — `tools["eclipse-ide"].runJUnitTests`
-   (via `execute`), or Run As > JUnit Test in the IDE.
-3. Upstream gradle commands (may not work in this fork, kept for reference):
-   - Build: `./gradlew build`
-   - Run tests: `./gradlew test`
-   - Format code: `./gradlew spotlessApply`
-   - Checks (tests, formatting): `./gradlew check`
+2. Run the Servoy tests: `./gradlew :rhino:test :tests:test -PservoyTests` (one class: add
+   `--tests '<fully qualified class>'`).
+3. Upstream gradle commands:
+   - Run the full upstream suite: `./gradlew :tests:test` (not triaged for the fork: many known failures)
+   - Format code: `./gradlew spotlessApply` (on a module: `./gradlew :rhino:spotlessApply`)
+   - `./gradlew test` / `build` over all modules also compiles `rhino-kotlin`, which may fail locally
+     ("release version 21 not supported"); name the modules instead.
 
 ## Rules and code style
 
 - Important: try to follow the existing code style and patterns.
 - Be restrained in regard to writing code comments.
-- Always add unit tests for any new feature or bug fixes. They should go either in `rhino` or `tests`; search for
-  existing tests to make a decision on a case-by-case basis.
-- New test classes should be written using JUnit 5. Migrating existing tests from JUnit 4 to JUnit 5 is not a goal
-  though, unless explicitly requested.
+- Always add unit tests for any new feature or bug fixes (see "Tests" below).
+- New test classes should be written using JUnit 5. Migrating existing (upstream) tests from JUnit 4 to JUnit 5 is
+  not a goal though, unless explicitly requested.
 - Code style is enforced via spotless. After every change, reformat the code.
 - **Bundle versioning:** When making changes, ask the user whether the `Bundle-Version` in `META-INF/MANIFEST.MF` should be incremented. The version bump happens once per Servoy release cycle (e.g., once for 2026.6, once for 2026.9). If no bump has occurred yet on the current branch for the current release and there are code changes, the qualifier should be incremented (e.g., `1.9.1.s1` -> `1.9.1.s2`). **Important:** the version in `pom.xml` must always be kept in sync with `META-INF/MANIFEST.MF` — update both when bumping.
+
+## Tests
+
+- Almost all test classes are the upstream Mozilla suite. They follow Mozilla's conventions and are not triaged for this
+  fork: do not change, move or "fix" them.
+- A test Servoy adds carries `@Tag("servoy")` on its class, is JUnit 5 (Jupiter), and sits in the module and the package
+  of the class it tests (e.g. `rhino/src/test/java/org/mozilla/javascript/NonExportedModuleMethodTest` tests
+  `org.mozilla.javascript.MemberBox`). A test that needs the whole engine and the external test scripts goes in `tests`.
+- `-PservoyTests` runs only the tests tagged `servoy` (`includeTags 'servoy'` in
+  `buildSrc/src/main/groovy/rhino.java-conventions.gradle`): they are selected by that tag, not by package or name.
+  Jenkins runs `./gradlew :rhino:test :tests:test -PservoyTests`; a Servoy test without the tag never runs in CI.
+- Reflection only as the last resort: test through the public API, or make the member package-private (visibility only)
+  with a short `// Servoy:` comment, and call it from the test in the same package. Keep such a change in an upstream file
+  to one line (example: `MemberBox.searchAccessibleMethod`).
 
 ## Jira API
 

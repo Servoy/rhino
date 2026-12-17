@@ -53,6 +53,13 @@ tasks.withType(Test).configureEach {
 }
 
 test {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        // Servoy: -PservoyTests runs only the tests Servoy added to this fork (tagged "servoy"); the
+        // upstream suite is not triaged for the fork yet. The tests are selected by their tag, not by
+        // their package or name.
+        if (project.hasProperty('servoyTests')) {
+            includeTags 'servoy'
+        }
+    }
 }
 
