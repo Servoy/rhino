@@ -6,7 +6,7 @@ engine by the Servoy client and developer. It is NOT the Servoy Developer IDE.
 
 ## SDD variant
 
-This repo uses the **sdd-java-plain-next** shared skill (plain Java pipeline, current Java test rules). The
+This repo uses the **sdd-java-plain** shared skill (plain Java pipeline, current Java test rules). The
 bundle is packaged by Maven + Tycho as an `eclipse-plugin` (exports via `META-INF/MANIFEST.MF`), but the code is
 developed and tested as plain Java with the upstream Gradle build: no test fragments, no PDE test runner.
 
