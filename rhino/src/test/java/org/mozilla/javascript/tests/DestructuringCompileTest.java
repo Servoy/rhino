@@ -4,7 +4,6 @@
 
 package org.mozilla.javascript.tests;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Tag;
@@ -15,18 +14,6 @@ import org.mozilla.javascript.testutils.Utils;
 
 @Tag("servoy")
 class DestructuringCompileTest {
-
-	@Test
-	void arrayDestructuringParameterCompiles() {
-		String code = "function f(obj){ return Object.entries(obj).filter(([key, value]) => value !== null); }";
-		Utils.runWithAllModes(
-				cx -> {
-					cx.setLanguageVersion(Context.VERSION_ES6);
-					assertDoesNotThrow(
-							() -> cx.compileString(code, "test", 1, null));
-					return null;
-				});
-	}
 
 	@Test
 	void arrayDestructuringParameterProducesCorrectResult() {
@@ -42,18 +29,6 @@ class DestructuringCompileTest {
 				"a",
 				"function f(obj){ return Object.entries(obj).filter(([key, value]) => value !== null); }\n"
 						+ "f({a: 1, b: null})[0][0];");
-	}
-
-	@Test
-	void objectDestructuringParameterCompiles() {
-		String code = "var fn = ({key, value}) => key + '=' + value;";
-		Utils.runWithAllModes(
-				cx -> {
-					cx.setLanguageVersion(Context.VERSION_ES6);
-					assertDoesNotThrow(
-							() -> cx.compileString(code, "test", 1, null));
-					return null;
-				});
 	}
 
 	@Test

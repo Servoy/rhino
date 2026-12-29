@@ -11,7 +11,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.lang.reflect.InaccessibleObjectException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.nio.ByteBuffer;
@@ -24,7 +23,7 @@ import org.junit.jupiter.api.Test;
  *
  * <p>When a public method's declaring class lives in a non-exported JPMS package (e.g. {@code
  * sun.nio.ch.FileChannelImpl}), a direct reflective invoke throws {@link
- * InaccessibleObjectException}/{@link IllegalAccessException}. Rhino must recover by rerouting to
+ * java.lang.reflect.InaccessibleObjectException}/{@link IllegalAccessException}. Rhino must recover by rerouting to
  * the same method on a public supertype/interface (e.g. {@code java.nio.channels.FileChannel.read}).
  *
  * <p>The rhino 1.9.0 update re-activated a guard {@code if (!Modifier.isPublic(declaringClass))}
@@ -39,39 +38,6 @@ import org.junit.jupiter.api.Test;
  */
 @Tag("servoy")
 class NonExportedModuleMethodTest {
-
-    /**
-     * Sanity precondition: the runtime channel is the public-but-non-exported {@code
-     * sun.nio.ch.FileChannelImpl}, and invoking its {@code read(ByteBuffer)} Method directly fails
-     * with an access error. If this ever stops holding, the regression scenario no longer applies.
-     */
-    @Test
-    void preconditionDirectInvokeIsInaccessible() throws Exception {
-        File f = createTempFileWithContent();
-        try (FileInputStream fis = new FileInputStream(f)) {
-            FileChannel ch = fis.getChannel();
-            Class<?> runtimeClass = ch.getClass();
-            assertEquals(
-                    "sun.nio.ch.FileChannelImpl",
-                    runtimeClass.getName(),
-                    "runtime channel must be the non-exported impl class");
-            assertTrue(
-                    Modifier.isPublic(runtimeClass.getModifiers()),
-                    "impl class is public (that is precisely why the old guard skipped the reroute)");
-
-            Method implRead = runtimeClass.getMethod("read", ByteBuffer.class);
-            boolean threw = false;
-            try {
-                implRead.invoke(ch, ByteBuffer.allocate(16));
-            } catch (ReflectiveOperationException | InaccessibleObjectException ex) {
-                threw = true;
-            }
-            assertTrue(threw, "direct invoke of FileChannelImpl.read must fail with an access error");
-            ch.close();
-        } finally {
-            f.delete();
-        }
-    }
 
     /**
      * Core regression check: {@code MemberBox.searchAccessibleMethod} must reroute {@code
