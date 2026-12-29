@@ -5,81 +5,54 @@
 package org.mozilla.javascript;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mozilla.javascript.lc.type.TypeInfoFactory;
 
 /**
- * SVY-21337 regression test for {@code MemberBox.searchAccessibleMethod}.
+ * SVY-21337 regression test for the reroute in {@code MemberBox.invoke}.
  *
  * <p>When a public method's declaring class lives in a non-exported JPMS package (e.g. {@code
  * sun.nio.ch.FileChannelImpl}), a direct reflective invoke throws {@link
- * java.lang.reflect.InaccessibleObjectException}/{@link IllegalAccessException}. Rhino must recover by rerouting to
- * the same method on a public supertype/interface (e.g. {@code java.nio.channels.FileChannel.read}).
+ * java.lang.reflect.InaccessibleObjectException}/{@link IllegalAccessException}. Rhino must recover
+ * by rerouting to the same method on a public supertype/interface (e.g. {@code
+ * java.nio.channels.FileChannel.read}).
  *
  * <p>The rhino 1.9.0 update re-activated a guard {@code if (!Modifier.isPublic(declaringClass))}
  * around that reroute. {@code FileChannelImpl} is itself public, so the guard skipped the reroute,
  * leaving the invoke to fail and breaking svyIO.zip()/channelCopy (0-byte files). Removing the
  * guard restored the 2026.3 behavior.
  *
- * <p>This test calls the package-private {@code searchAccessibleMethod} directly (it is in the
- * package of {@link MemberBox}), so it genuinely fails if the guard is ever re-introduced. A plain
- * end-to-end script cannot catch the regression because {@code JavaMembers} member discovery often
- * resolves to an accessible overload before {@code searchAccessibleMethod} is reached.
+ * <p>This test goes through {@code MemberBox.invoke} (package-private, same package as this test),
+ * so it fails if the guard is ever re-introduced. A plain end-to-end script cannot catch the
+ * regression because {@code JavaMembers} member discovery often resolves to an accessible overload
+ * before the reroute is reached.
  */
 @Tag("servoy")
 class NonExportedModuleMethodTest {
 
-    /**
-     * Core regression check: {@code MemberBox.searchAccessibleMethod} must reroute {@code
-     * FileChannelImpl.read(ByteBuffer)} to the public {@code FileChannel.read(ByteBuffer)}, and the
-     * rerouted method must be invocable without an access error. Returns null (and the test fails)
-     * if the public-declaring-class guard is re-introduced.
-     */
     @Test
-    void searchAccessibleMethodReroutesNonExportedPublicClass() throws Exception {
-        File f = createTempFileWithContent();
-        try (FileInputStream fis = new FileInputStream(f)) {
-            FileChannel ch = fis.getChannel();
-            Method implRead = ch.getClass().getMethod("read", ByteBuffer.class);
+    void invokeReroutesAMethodOfANonExportedPublicClass(@TempDir Path dir) throws Exception {
+        Path file = Files.write(dir.resolve("content.txt"), "hello".getBytes());
+        try (FileInputStream in = new FileInputStream(file.toFile());
+                FileChannel channel = in.getChannel()) {
+            // Reflection on the JDK class is the point of the test: the Method must be the one of
+            // the non-exported implementation class (sun.nio.ch.FileChannelImpl), which is what a
+            // script gets from the runtime channel.
+            Method implRead = channel.getClass().getMethod("read", ByteBuffer.class);
+            MemberBox box = new MemberBox(implRead, TypeInfoFactory.GLOBAL);
 
-            Method rerouted =
-                    MemberBox.searchAccessibleMethod(implRead, new Class<?>[] {ByteBuffer.class});
+            Object bytesRead = box.invoke(channel, new Object[] {ByteBuffer.allocate(1024)});
 
-            assertNotNull(
-                    rerouted,
-                    "searchAccessibleMethod must reroute to a public supertype/interface method"
-                            + " for a public-but-non-exported declaring class (SVY-21337)");
-            assertTrue(
-                    Modifier.isPublic(rerouted.getDeclaringClass().getModifiers()),
-                    "rerouted method must be declared on a public class");
-            assertTrue(
-                    rerouted.getDeclaringClass().isInstance(ch),
-                    "rerouted declaring class must be a public supertype/interface of the channel");
-
-            // The rerouted method must actually be invocable (no access error).
-            Object bytesRead = rerouted.invoke(ch, ByteBuffer.allocate(1024));
             assertEquals(5, ((Number) bytesRead).intValue());
-            ch.close();
-        } finally {
-            f.delete();
         }
-    }
-
-    private static File createTempFileWithContent() throws Exception {
-        File f = File.createTempFile("rhino-svy21337", ".txt");
-        try (FileOutputStream fos = new FileOutputStream(f)) {
-            fos.write("hello".getBytes());
-        }
-        return f;
     }
 }

@@ -44,9 +44,10 @@ as an Eclipse/OSGi bundle (see `META-INF/MANIFEST.MF`); that build runs no tests
 - `-PservoyTests` runs only the tests tagged `servoy` (`includeTags 'servoy'` in
   `buildSrc/src/main/groovy/rhino.java-conventions.gradle`): they are selected by that tag, not by package or name.
   Jenkins runs `./gradlew :rhino:test :tests:test -PservoyTests`; a Servoy test without the tag never runs in CI.
-- Reflection only as the last resort: test through the public API, or make the member package-private (visibility only)
-  with a short `// Servoy:` comment, and call it from the test in the same package. Keep such a change in an upstream file
-  to one line (example: `MemberBox.searchAccessibleMethod`).
+- Reflection only as the last resort: test through the public API (example: `NonExportedModuleMethodTest` goes through
+  `MemberBox.invoke`, not through the private `searchAccessibleMethod`). If the public API cannot reach the member,
+  make it package-private (visibility only) with a short `// Servoy:` comment, and call it from the test in the same
+  package. Keep such a change in an upstream file to one line.
 
 ## Jira API
 
