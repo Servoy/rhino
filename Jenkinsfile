@@ -12,7 +12,7 @@ pipeline {
             genericVariables: [
                 [key: 'ref', value: '$.ref']
             ],
-            token: 'rhino',
+            tokenCredentialId: 'gwt-token-rhino',
             regexpFilterText: '$ref',
             regexpFilterExpression: "^refs/heads/servoy\$"
         )
