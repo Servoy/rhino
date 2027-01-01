@@ -8,10 +8,7 @@ as an Eclipse/OSGi bundle (see `META-INF/MANIFEST.MF`); that build runs no tests
 **gradle** build (Java 21, `options.release = 21`): Jenkins runs the Servoy tests with
 `./gradlew :rhino:test :tests:test -PservoyTests` (see "Tests" below).
 
-> **Eclipse MCP tools run only through Code Mode.** Call them from inside the `execute` tool using
-> bracket notation (e.g. `await tools["eclipse-ide"].runJUnitTests({ ... })`), never as a plain
-> `eclipse-ide_*` tool, and never fall back to the built-in `edit`/`write` for workspace files —
-> use `tools["eclipse-coder"]` for edits.
+> Eclipse MCP tool rules: `servoy-eclipse/opencode_instructions/eclipse-tools.md`, loaded via `/install-skills`; read it if it is not in your instructions.
 
 ## Useful commands
 
